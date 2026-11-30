@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NC · GPU-FÜHRUNG · SCORE</title>
+<style>
+:root{--bg:#050805;--s:#0c120d;--line:#243425;--t:#e6efe0;--m:#8fa28f;--g:#54e28a;--y:#ffd11a;--r:#ff5470;--c:#35e6ff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--t);font-family:ui-monospace,Consolas,monospace}
+.w{max-width:1100px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:2px 0}h2{font-size:11px;letter-spacing:.12em;color:var(--y);margin:0 0 8px}
+.p{background:var(--s);border:1px solid var(--line);border-radius:6px;padding:12px}
+.g{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;margin-top:12px}@media(max-width:800px){.g{grid-template-columns:1fr}}
+.r{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.m{color:var(--m)}
+.b{border:1px solid var(--line);background:#141c15;color:var(--t);padding:7px 10px;border-radius:4px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.b.on{background:var(--y);color:#111;border-color:var(--y)}.b:hover{border-color:var(--y)}
+.ch{border:1px solid var(--line);border-radius:99px;padding:3px 9px;font-size:11px}
+canvas{width:100%;aspect-ratio:1;background:#000;border:1px solid var(--line);border-radius:6px;display:block}
+.room{flex:1;min-width:70px;text-align:center;border:1px solid var(--line);padding:8px 4px;border-radius:4px;font-size:11px}.room.a{border-color:var(--g);color:var(--g);background:#0e2012}
+.big{font-size:32px;font-weight:800;line-height:1}
+table{width:100%;border-collapse:collapse;font-size:11px}td{border-bottom:1px solid var(--line);padding:4px 3px;vertical-align:top}td:first-child{color:var(--y);width:62px}
+.f{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}.f i{aspect-ratio:1;border-radius:2px;background:#1a241b}
+pre{margin:0;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.log{max-height:110px;overflow:auto;font-size:11px;white-space:pre-wrap}
+</style></head><body><div class="w">
+<div class="r" style="justify-content:space-between">
+ <div><h1>NC · <span style="color:var(--y)">GPU-FÜHRUNG</span> · SCORE</h1><div class="m" style="font-size:12px">NC führt die GPU nach HDQ: QUANT (Matrix) und SYN (Qualität) im Sweet Spot, Score aus Messung</div></div>
+ <div class="r"><span class="ch" id="cPr">PRÜFUNG</span><span class="ch" id="cGpu">GPU …</span></div>
+</div>
+<div class="g">
+ <div class="p"><h2>CORE · GPU-LAUF (cube + pyramid)</h2><canvas id="cv" width="640" height="640"></canvas></div>
+ <div style="display:flex;flex-direction:column;gap:12px">
+  <div class="p"><h2>RAUMKETTE · CR → IN → CORE → OUT</h2>
+   <div class="r" id="rooms"></div>
+   <div class="r" style="margin-top:8px"><button class="b" id="bGo">CR · START</button><button class="b" id="bStop">STOP</button><button class="b" id="bExp">sys → JSON</button></div></div>
+  <div class="p"><h2>MATRIX-FÜHRUNG</h2>
+   <div class="r" id="mats"></div>
+   <div class="r" style="margin-top:10px;gap:20px"><div><div class="m" style="font-size:10px">AKTIV</div><div class="big" id="vN">–</div></div><div><div class="m" style="font-size:10px">FPS Ø</div><div class="big" id="vF">–</div></div><div><div class="m" style="font-size:10px">SCORE</div><div class="big" id="vS">0</div></div></div>
+   <div class="log" id="log" style="margin-top:8px"></div></div>
+ </div>
+ <div class="p"><h2>9×9 · LETZTE 81 FRAMES (grün ≤17,5ms · gelb ≤25 · rot)</h2><div class="f" id="fr"></div></div>
+ <div class="p"><h2>PIPELINE 0 1 2 3 4 6 RESPO NC · LIVE</h2><table id="pl"></table></div>
+ <div class="p"><h2>SYS · aus echten Messwerten</h2><pre id="sys"></pre></div>
+ <div class="p"><h2>ZELLE · EIN SCHACHFELD VON 729 × 729 × 729</h2>
+ <div class="r" style="gap:18px"><div><div class="m" style="font-size:10px">X · OST/WEST</div><div class="big" id="cx">40</div></div><div><div class="m" style="font-size:10px">Y · NORD/SÜD</div><div class="big" id="cy">40</div></div><div><div class="m" style="font-size:10px">Z · UP/IN</div><div class="big" id="cz">40</div></div><div><div class="m" style="font-size:10px">FELD</div><div class="big" style="font-size:20px" id="cc">–</div></div></div>
+ <div class="r" id="dp" style="margin-top:8px"></div>
+ <div class="r" style="margin-top:8px">Schritt <select id="stp"><option>1</option><option>3</option><option>9</option><option>27</option><option>81</option><option>243</option></select><button class="b" id="bH">HOME f=min(x,40)</button><button class="b" id="bZ">ZUFALL</button><button class="b" id="bR">ROOT-RESET</button></div>
+ <div class="f" id="bd" style="margin-top:8px;max-width:360px"></div>
+ <div class="m" style="font-size:11px;margin-top:6px" id="cn"></div><div class="m" style="font-size:11px">Tasten: A/D West/Ost · W/S Nord/Süd · Q/E Up/In</div></div>
+<div class="p"><h2>NETZ · BROADCASTCHANNEL iki1uc-nc</h2><div class="m" style="font-size:11px" id="nid"></div><table id="pt"></table></div>
+<div class="p"><h2>NETWORK TEAM · LAYER 3 9 27 81 243 729</h2><div class="r" id="ly"></div><pre id="lt2" style="margin-top:8px" class="m"></pre><table id="tm" style="margin-top:6px"></table></div>
+<div class="p"><h2>H · B · T MESSER · DIESE ZELLE</h2><pre id="hbt"></pre></div>
+<div class="p"><h2>HDQ · QUANT vs SYN · SWEET SPOT</h2>
+ <div class="r"><span class="ch" id="hS">–</span><span class="ch" id="hE">CLOSED.md</span><label class="r"><input type="checkbox" id="du"> DU ESSEN</label></div>
+ <div style="margin-top:8px;font-size:12px">QUANT <b id="qv">–</b>% (Matrix) · SYN <b id="sv">62</b>% (Render-Qualität)<input type="range" id="syn" min="0" max="100" value="62"></div>
+ <div style="margin-top:8px;font-size:12px">LHA lh<b id="lv">6</b> <input type="range" id="lha" min="0" max="9" value="6"><span class="m" id="lt"></span></div>
+ <div class="m" style="font-size:11px;margin-top:6px">Sweet Spot: QUANT 40–68 und SYN 45–78, ICH (NC läuft) + DU = OPEN.md. QUANT über 85 überläuft.</div></div>
+ <div class="p"><h2>HDF · 9 DATEIEN · JE 805.306.368 B</h2><input type="file" id="hf" multiple>
+ <div class="r" id="hl" style="margin-top:8px"></div><div class="m" id="ht" style="font-size:11px;margin-top:6px">Wähle d, E, i, N, o, r, s, u, W aus D:\tmp\NC\tmp\ (gelesen werden nur Name und Größe).</div></div>
+ <div class="p"><h2>12E · DOCK 6E · LAGE 6D</h2><pre id="e12" class="m"></pre></div>
+</div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), MATS=[512,256,128,81], ROOMS=["CR","X.room.IN","X.room.CORE","X.room.OUT"];
+const E12={E1:"dock6E",E2:"lage6D",E3:"error/help/fit",E4:"arg/xarg/3tearg",E5:"x/c/z/q",E6:"pferd/dame/bauer/octa",E7:"morph/edit/operator",E8:"schachac/skat/tetriz/score",E9:"state/frame/tick/time",E10:"angle/rotate/spin/flip",E11:"xraum/yraum/zraum/uc",E12:"env/ctx/infl/cond"};
+const D6={nord:"+Y",sued:"-Y",ost:"+X",west:"-X",up:"+Z",in:"-Z"};
+$("e12").textContent=Object.entries(E12).map(e=>e[0]+" "+e[1]).join("\n")+"\ndock6E: tmp.e tmp.h tmp.g tmp.a tmp.s tmp.o\nlage6D: "+Object.entries(D6).map(e=>e[0]+" "+e[1]).join(" · ");
+/* sys-Dateien: Start = deine Platzhalter (unknown) */
+let sys={in:{source:"NC",timestamp:0,state:"unknown",nc:"pending",rom:false},out:{state:"unknown",score:0,orbit:0,continuum:false},scale:{rot:0,gelb:0,gruen:0,zuverlaessigkeit:0},hdf:{size:"0GB",blocks:0,status:"unknown",checksum:"none"}};
+/* NC.pruefung (deine Regel, ohne import) */
+function pruefung(){ const ok=sys.in.state!=="unknown"&&sys.out.state!=="unknown"&&sys.scale.zuverlaessigkeit>=0&&sys.hdf.status!=="unknown"&&sys.scale.zuverlaessigkeit>0;
+  const res=ROOMS.map(n=>({name:n,ok})); return res.every(r=>r.ok)?"NEVADA":"FAIL"; }
+/* GPU */
+const cv=$("cv"), gl=cv.getContext("webgl"); let prog,uN,uT,uR,gpuName="kein WebGL";
+if(gl){
+  const dbg=gl.getExtension("WEBGL_debug_renderer_info"); gpuName=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):"GPU (Name verborgen)";
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;};
+  prog=gl.createProgram();
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,`attribute float id;uniform float N,t,res;varying float h;
+  void main(){float x=mod(id,N)/(N-1.0),y=floor(id/N)/(N-1.0);vec2 p=vec2(x,y)*2.0-1.0;
+  float hh=(1.0-max(abs(p.x),abs(p.y)))*0.9-0.3+0.08*sin(10.0*length(p)-t*3.0);
+  vec3 q=vec3(p.x,hh,p.y);float a=t*0.4,c=cos(a),s=sin(a);q=vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);
+  float cb=cos(0.6),sb=sin(0.6);q=vec3(q.x,cb*q.y-sb*q.z,sb*q.y+cb*q.z);
+  gl_Position=vec4(q.x*0.8,q.y*0.8,0.0,1.0);gl_PointSize=max(1.5,res/N*1.3);h=hh+0.3;}`));
+  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying float h;
+  void main(){vec2 d=gl_PointCoord-0.5;if(dot(d,d)>0.25)discard;gl_FragColor=vec4(0.2+0.8*h,0.55+0.3*h,1.0-0.7*h,1.0);}`));
+  gl.linkProgram(prog);gl.useProgram(prog);
+  const ids=new Float32Array(512*512);for(let i=0;i<ids.length;i++)ids[i]=i;
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,ids,gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(prog,"id");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,1,gl.FLOAT,false,0,0);
+  uN=gl.getUniformLocation(prog,"N");uT=gl.getUniformLocation(prog,"t");uR=gl.getUniformLocation(prog,"res");
+}
+$("cGpu").textContent=gl?"GPU: "+gpuName.slice(0,34):"kein WebGL";
+/* Zustand */
+let lvl=1,auto=true,running=false,room=-1,t=0,last=0,frame=0,since=0,hist=[],errs=0;
+const log=m=>{const l=$("log");l.textContent+=(l.textContent?"\n":"")+new Date().toTimeString().slice(0,8)+" "+m;l.scrollTop=l.scrollHeight;};
+const avg=n=>{const a=hist.slice(-n);return a.length?a.reduce((s,x)=>s+x,0)/a.length:0;};
+const QV=[100,55,28,16], HB=805306368, HN=["d","E","i","N","o","r","s","u","W"]; let SYN=62, DU=false, LHA=6, hdfReal=false;
+function hdq(){ const q=QV[lvl], y=SYN, ess=(running?1:0)+(DU?1:0);
+  if(ess<2) return {l:"zu wenig drin",f:.5,sweet:false};
+  if(q>85) return {l:"überläuft",f:.5,sweet:false};
+  if(q>=40&&q<=68&&y>=45&&y<=78) return {l:"vollständig · HDQ SWEET",f:1,sweet:true};
+  if(q<30||y<30) return {l:"zu wenig drin",f:.6,sweet:false};
+  return {l:"fast vollständig",f:.8,sweet:false}; }
+function applySyn(){ const w=Math.round(256+384*SYN/100); if(cv.width!==w){cv.width=cv.height=w;} }
+function score(){const a=avg(60); if(!a) return 0; return Math.round(Math.min(1000/a,60)/60*100*hdq().f);}
+const farbe=s=>s>=70?"gruen":s>=30?"gelb":"rot";
+function messen(){ // NC schreibt die sys-Werte aus echten Messwerten
+  const s=score(), zu=hist.length?hist.filter(x=>x<=20).length/hist.length:0, f=farbe(s);
+  sys.in={source:"NC",timestamp:Date.now(),state:running?"aktiv":"bereit",nc:"active",rom:false};
+  sys.out={state:running?"aktiv":"bereit",score:s,orbit:Math.floor(t*0.4/(2*Math.PI)),continuum:running};
+  sys.scale={rot:+(f==="rot"),gelb:+(f==="gelb"),gruen:+(f==="gruen"),zuverlaessigkeit:+zu.toFixed(2)};
+  sys.hdf.checksum=(()=>{let h=2166136261;const s2=JSON.stringify([sys.in.nc,sys.out.score,sys.scale]);for(const c of s2){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(16);})();
+}
+function fuehren(){ // GPU-Führung: Matrix nach Messung
+  const a=avg(60); if(!a) return;
+  if(auto && a>20 && lvl<MATS.length-1){ lvl++; since=0; log("↓ Matrix "+MATS[lvl]+" · Ø "+a.toFixed(1)+" ms zu langsam"); }
+  else if(auto && a<17.6 && lvl>1 && since>300){ lvl--; since=0; log("↑ Matrix "+MATS[lvl]+" · Ø "+a.toFixed(1)+" ms Luft"); }
+}
+function loop(now){
+  if(running){ const dt=last?now-last:16.7; last=now; t+=dt/1000; frame++; since++; hist.push(dt); if(hist.length>120)hist.shift(); if(dt>50)errs++;
+    if(gl){ const N=MATS[lvl]; gl.viewport(0,0,cv.width,cv.height); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(uN,N); gl.uniform1f(uT,t); gl.uniform1f(uR,cv.width*0.8); gl.drawArrays(gl.POINTS,0,N*N); }
+    if(frame%60===0){ fuehren(); messen(); }
+  } else last=0;
+  requestAnimationFrame(loop);
+}
+/* Raumkette */
+function setRoom(i){ room=i; ROOMS.forEach((n,k)=>$("rooms").children[k].className="room"+(k===i?" a":"")); }
+function start(){ if(running||room>=0&&room<3&&timer) return; log("CR · Startimpuls"); setRoom(0);
+  try{ navigator.storage.estimate().then(e=>{ if(hdfReal) return; sys.hdf={size:(e.quota/1e9).toFixed(1)+"GB",blocks:Math.floor(e.usage/4096),status:"ok",checksum:sys.hdf.checksum}; }); }catch(e){}
+  timer=setTimeout(()=>{ setRoom(1); log("X.room.IN · Eingang"); timer=setTimeout(()=>{ setRoom(2); running=true; hist=[]; frame=0; since=0; log("X.room.CORE · GPU läuft · Matrix "+MATS[lvl]);
+    timer=setTimeout(()=>{ setRoom(3); log("X.room.OUT · Ausgabe"); timer=null; },700); },500); },400); }
+let timer=null;
+function stop(){ clearTimeout(timer); timer=null; running=false; setRoom(-1); messen(); log("STOP · Session-Ende"); }
+/* UI */
+ROOMS.forEach(n=>{const d=document.createElement("div");d.className="room";d.textContent=n;$("rooms").append(d);});
+function mbtn(){ $("mats").innerHTML=""; [["AUTO",0],...MATS.map(m=>[m,m])].forEach(([l,v])=>{ const b=document.createElement("button"); b.className="b"; b.textContent=l; b.dataset.v=v;
+  b.onclick=()=>{ if(v===0){auto=true;log("AUTO · NC führt");} else {auto=false;lvl=MATS.indexOf(v);since=0;log("manuell · Matrix "+v);} }; $("mats").append(b); }); }
+mbtn();
+const fr=$("fr"); for(let i=0;i<81;i++) fr.append(document.createElement("i"));
+setInterval(()=>{
+  [...$("mats").children].forEach(b=>b.className="b"+((b.dataset.v==="0"&&auto)||(!auto&&+b.dataset.v===MATS[lvl])?" on":""));
+  const a=avg(60), f=a?1000/a:0, s=sys.out.score, p=pruefung();
+  $("vN").textContent=running?MATS[lvl]:"–"; $("vF").textContent=running?f.toFixed(0):"–"; $("vS").textContent=s;
+  $("vS").style.color=s>=70?"var(--g)":s>=30?"var(--y)":"var(--r)";
+  $("cPr").textContent="PRÜFUNG: "+p; $("cPr").style.color=p==="NEVADA"?"var(--g)":"var(--r)";
+  const H=hdq(); $("hS").textContent="HDQ: "+H.l; $("hS").style.color=H.sweet?"var(--g)":"var(--y)"; const op=running&&DU; $("hE").textContent=op?"OPEN.md":"CLOSED.md"; $("hE").style.color=op?"var(--g)":"var(--r)";
+  $("qv").textContent=QV[lvl]; $("lt").textContent=" 9 × 805 MB → ca. "+Math.max(180,805.3-LHA*38.5).toFixed(0)+" MB je Block";
+  const h=hist.slice(-81); [...fr.children].forEach((c,i)=>{ const x=h[i-(81-h.length)]; c.style.background=x===undefined?"#1a241b":x<=17.5?"#54e28a":x<=25?"#ffd11a":"#ff5470"; });
+  const deg=((t*0.4*180/Math.PI)%360), dir=(deg>=315||deg<45)?"ost +X":deg<135?"nord +Y":deg<225?"west -X":"sued -Y";
+  $("pl").innerHTML=[["0","state/frame/tick/time","frame "+frame+" · t "+t.toFixed(1)+"s"],["1","lage-vektor","dreht "+dir+" ("+deg.toFixed(0)+"°)"],["2","arg/operator/error","Fehler (>50ms): "+errs],
+   ["3","respo-vorbereitung","Matrix "+MATS[lvl]+(auto?" · AUTO":" · manuell")],["4","bewegung/morph/octa","Orbit "+sys.out.orbit],["6","respo-ausführung",running?(MATS[lvl]*MATS[lvl]).toLocaleString("de")+" Punkte auf GPU":"steht"],
+   ["RESPO","bind","pipeline.3 → pipeline.6 → nc.tmp"],["NC","integration","Score "+s+" · "+farbe(s)]].map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td><td class=m>"+r[2]+"</td></tr>").join("");
+  $("sys").textContent=Object.entries(sys).map(([k,v])=>"sys."+k+".json "+JSON.stringify(v)).join("\n");
+},250);
+/* ===== ZELLE 729³ · NETZ · NETWORK TEAM · H·B·T ===== */
+const CS=729, cell={x:40,y:40,z:40}, DIRS={nord:["y",1,"+Y"],sued:["y",-1,"−Y"],ost:["x",1,"+X"],west:["x",-1,"−X"],up:["z",1,"+Z"],in:["z",-1,"−Z"]};
+let trail=[], loopHit=false, layer=3, lastTr="–", stepS=1;
+const LAY=[3,9,27,81,243,729], UPT={3:[9,.30],9:[27,.45],27:[81,.60],81:[243,.75],243:[729,.88]}, DNT={9:[3,.20],27:[9,.30],81:[27,.40],243:[81,.25],729:[243,.50]};
+const ckey=()=>cell.x+"."+cell.y+"."+cell.z, c729=v=>Math.max(0,Math.min(CS-1,Math.round(Number(v)||0)));
+function xu(h,b,t){ const u=h/81*.45+b/9*.25+t/100*.30, i=h*b*t/72900*100; return Math.round((u*.7+i/100*.3)*100); }
+const hbtOf=()=>{ const H=Math.floor(cell.z/9)+1,B=Math.floor(cell.x/81)+1,T=Math.round(cell.y/728*100); return {H,B,T,W:xu(H,B,T)}; };
+const NID=Math.random().toString(36).slice(2,6); let peers={}, bc=null; try{ bc=new BroadcastChannel("iki1uc-nc"); }catch(e){}
+const me=()=>({id:NID,cell:{x:cell.x,y:cell.y,z:cell.z},layer,wert:hbtOf().W,t:Date.now()});
+function send(){ try{ if(bc) bc.postMessage(me()); }catch(e){} }
+if(bc) bc.onmessage=e=>{ const m=e.data; if(!m||typeof m.id!=="string"||!m.cell) return; const id=m.id.replace(/[^a-z0-9]/gi,"").slice(0,6); if(!id||id===NID) return;
+  peers[id]={id,x:c729(m.cell.x),y:c729(m.cell.y),z:c729(m.cell.z),layer:LAY.includes(m.layer)?m.layer:3,wert:Math.round(Number(m.wert)||0),t:Date.now()}; };
+function moved(){ const k=ckey(); loopHit=trail.includes(k); trail.push(k); if(trail.length>12) trail.shift(); drawCell(); send(); }
+function go(d,n){ const a=DIRS[d]; cell[a[0]]=c729(cell[a[0]]+a[1]*n); moved(); }
+const bd=$("bd"); for(let i=0;i<81;i++) bd.append(document.createElement("i"));
+Object.keys(DIRS).forEach(d=>{ const b=document.createElement("button"); b.className="b"; b.textContent=d+" "+DIRS[d][2]; b.onclick=()=>go(d,stepS); $("dp").append(b); });
+$("stp").onchange=e=>{ stepS=+e.target.value; };
+$("bH").onclick=()=>{ ["x","y","z"].forEach(a=>cell[a]=Math.min(cell[a],40)); log("HOME · f(x)=min(x,40) je Achse"); moved(); };
+$("bZ").onclick=()=>{ cell.x=c729(Math.random()*CS); cell.y=c729(Math.random()*CS); cell.z=c729(Math.random()*CS); moved(); };
+$("bR").onclick=()=>{ cell.x=cell.y=cell.z=40; layer=3; trail=[]; loopHit=false; lastTr="–"; log("ROOT · Reset auf HOME 40/40/40, Layer 3"); moved(); };
+function drawCell(){ $("cx").textContent=cell.x; $("cy").textContent=cell.y; $("cz").textContent=cell.z; const hell=(cell.x+cell.y+cell.z)%2===0; $("cc").textContent=hell?"hell":"dunkel";
+  [...bd.children].forEach((el,i)=>{ const r=Math.floor(i/9), c=i%9, xx=cell.x-4+c, yy=cell.y+4-r, ok=xx>=0&&yy>=0&&xx<CS&&yy<CS;
+    el.style.background=!ok?"#3a1218":((xx+yy+cell.z)%2===0?"#33463a":"#121a14"); el.style.outline=(r===4&&c===4)?"2px solid var(--y)":"none"; el.style.cursor=ok?"pointer":"default";
+    el.onclick=ok?()=>{ cell.x=xx; cell.y=yy; moved(); }:null; });
+  $("cn").textContent="Feld "+ckey()+" von "+CS+"³ = "+(CS**3).toLocaleString("de")+" Zellen · "+(hell?"hell":"dunkel")+(loopHit?" · LOOP: Feld schon besucht":""); }
+function netLoad(){ const a=avg(60)||16.7; return Math.max(0,Math.min(1,.5*QV[lvl]/100+.5*Math.min(a/20,1))); }
+function stepLayer(){ const L=netLoad(); let n=layer, why="";
+  if(UPT[layer]&&L>UPT[layer][1]){ n=UPT[layer][0]; why="load>"+UPT[layer][1]; } else if(DNT[layer]&&L<DNT[layer][1]){ n=DNT[layer][0]; why="load<"+DNT[layer][1]; }
+  if(n!==layer){ lastTr=layer+"→"+n+" ("+why+")"; log("LAYER "+lastTr); layer=n; send(); } }
+setInterval(()=>{ if(running) stepLayer(); },1000); setInterval(send,2000);
+function netUI(){ const L=netLoad(), h=hist.slice(-81), m=h.length?h.reduce((a,x)=>a+x,0)/h.length:0, v=h.length?h.reduce((a,x)=>a+(x-m)*(x-m),0)/h.length:0;
+  const cov=h.length?Math.round(h.filter(x=>x<=25).length/81*1000)/10:0, bal=m?Math.max(0,Math.min(1,1-v/m)):0, st=sys.scale.zuverlaessigkeit;
+  $("ly").innerHTML=LAY.map(n=>"<span class=ch style='"+(n===layer?"border-color:var(--y);color:var(--y)":"")+"'>"+n+".Ecken</span>").join("");
+  $("lt2").textContent="Load "+L.toFixed(4)+" · Coverage "+cov+"% · Balance "+bal.toFixed(4)+"\nEICH1 "+(cov>=92?"ja":"nein")+" (≥92) · EICH2 "+(st>=.888?"ja":"nein")+" (≥0,888, Stabilität "+st+")\nLetzter Übergang: "+lastTr+(layer===81&&L>=.4&&L<=.75?"\n81 STAY 0,40–0,75":"");
+  const TT=[["HOME","f(x)=min(x,40) · x≥40 oder stabil≥0,95",cell.x>=40||st>=.95,"#00ff41"],["VOID","Leere · coverage 0%",running&&cov===0,"#aaa"],["LIMIT","load>0,95 und Layer 729",L>.95&&layer===729,"#ff8c42"],["ERROR","balance<0,2 oder coverage<5%",running&&(bal<.2||cov<5),"#ff4a2e"],["LOOP","Feld wiederholt",loopHit,"#b388ff"],["ROOT","manueller Reset",null,"#e8ff45"]];
+  $("tm").innerHTML=TT.map(x=>"<tr><td style='color:"+x[3]+"'>"+x[0]+"</td><td class=m>"+x[1]+"</td><td style='color:"+(x[2]?x[3]:"#555")+"'>"+(x[2]===null?"bereit":x[2]?"● gilt":"○")+"</td></tr>").join("");
+  const b=hbtOf(), col=b.W>=68?"grün":b.W>=30?"gelb":"rot", stt=b.W<30?"ABGESOFFEN":b.W<48?"SAM OK":b.W<68?"NOAH OK":b.W<85?"ROOT JA":"ROOT VOLL";
+  $("hbt").textContent="HÖHE (Z) "+b.H+"/81 · BREITE (X) "+b.B+"/9 · TIEFE (Y) "+b.T+"%\nVolumen H·B·T = "+(b.H*b.B*b.T).toLocaleString("de")+"\nWert "+b.W+" · "+col+" · "+stt+"\nH=⌊z/9⌋+1 · B=⌊x/81⌋+1 · T=y/728·100";
+  const now=Date.now(); Object.keys(peers).forEach(k=>{ if(now-peers[k].t>6000) delete peers[k]; });
+  $("nid").textContent="Ich: "+NID+" · "+(bc?Object.keys(peers).length+" andere Zelle(n) online":"BroadcastChannel nicht verfügbar");
+  $("pt").innerHTML=Object.values(peers).map(q=>"<tr><td>"+q.id+"</td><td>"+q.x+"."+q.y+"."+q.z+"</td><td class=m>L"+q.layer+" · W"+q.wert+"</td><td><button class=b data-x="+q.x+" data-y="+q.y+" data-z="+q.z+">▶</button></td></tr>").join("")||"<tr><td class=m>Öffne die Seite in einem zweiten Tab, dann erscheint dort eine zweite Zelle.</td></tr>"; }
+$("pt").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; cell.x=c729(b.dataset.x); cell.y=c729(b.dataset.y); cell.z=c729(b.dataset.z); moved(); };
+addEventListener("keydown",e=>{ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k={a:"west",d:"ost",w:"nord",s:"sued",q:"up",e:"in"}[e.key.toLowerCase()]; if(k) go(k,stepS); });
+setInterval(netUI,500); drawCell(); netUI(); send();
+$("syn").oninput=e=>{ SYN=+e.target.value; $("sv").textContent=SYN; applySyn(); };
+$("lha").oninput=e=>{ LHA=+e.target.value; $("lv").textContent=LHA; };
+$("du").onchange=e=>{ DU=e.target.checked; log("DU ESSEN "+(DU?"ja":"nein")); };
+$("hf").onchange=e=>{ const have={}; [...e.target.files].forEach(f=>{ const n=f.name.replace(/\.[^.]*$/,""); if(HN.includes(n)) have[n]=f.size; });
+  const ok=HN.filter(n=>have[n]===HB), bad=HN.filter(n=>n in have&&have[n]!==HB), miss=HN.filter(n=>!(n in have));
+  $("hl").innerHTML=HN.map(n=>"<span class=ch style='color:"+(ok.includes(n)?"var(--g)":"var(--r)")+"'>"+n+(ok.includes(n)?" ✓":bad.includes(n)?" Größe?":" fehlt")+"</span>").join("");
+  const sum=ok.length*HB; hdfReal=true; sys.hdf={size:(sum/1e9).toFixed(2)+"GB",blocks:ok.length,status:ok.length===9?"ok":ok.length?"teil":"unknown",checksum:sys.hdf.checksum};
+  $("ht").textContent=ok.length+"/9 Blöcke · "+(sum/1073741824).toFixed(2)+" GiB"+(miss.length?" · fehlt: "+miss.join(" "):""); log("HDF "+ok.length+"/9 geprüft"); };
+$("bGo").onclick=start; $("bStop").onclick=stop;
+$("bExp").onclick=()=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(sys,null,2)],{type:"application/json"})); a.download="sys-nc.json"; a.click(); };
+log("NC bereit · GPU: "+gpuName+"\nCR · START drückt die Kette an."); requestAnimationFrame(loop);
+</script></body></html>
